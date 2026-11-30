@@ -2974,6 +2974,26 @@ def llama_get_embeddings_ith(
     ...
 
 
+# Get the captured Qwen3-VL block-24 hidden states.
+@ctypes_function(
+    "llama_get_layer_output",
+    [
+        llama_context_p_ctypes,
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.POINTER(ctypes.c_int32),
+    ],
+    ctypes.POINTER(ctypes.c_float),
+)
+def llama_get_layer_output(
+    ctx: llama_context_p,
+    n_tokens: ctypes.POINTER(ctypes.c_int32),
+    n_embd: ctypes.POINTER(ctypes.c_int32),
+    /,
+) -> CtypesArray[ctypes.c_float]:
+    """Get captured Qwen3-VL block-24 hidden states."""
+    ...
+
+
 # // Get the embeddings for a sequence id
 # // Returns NULL if pooling_type is LLAMA_POOLING_TYPE_NONE
 # // when pooling_type == LLAMA_POOLING_TYPE_RANK, returns float[n_cls_out] with the rank(s) of the sequence
