@@ -232,11 +232,12 @@ def main() -> int:
     # Clear retained captures at the start of each new encode/decode call.
     src["context_cpp"] = replace_once(
         files["context_cpp"], src["context_cpp"],
-        "    // TODO: this clear of the buffer can easily be forgotten - need something better\n    embd_seq.clear();\n",
+        "    // TODO: this clear of the buffer can easily be forgotten - need something better\n    embd_seq.clear();\n\n    sched_reserve();\n",
         "    // TODO: this clear of the buffer can easily be forgotten - need something better\n"
         "    embd_seq.clear();\n"
         "    layer_output.clear(); layer_output_n_tokens = 0; layer_output_n_embd = 0;\n"
-        "    gemma3_layer_output.clear(); gemma3_layer_output_n_tokens = 0; gemma3_layer_output_n_embd = 0;\n",
+        "    gemma3_layer_output.clear(); gemma3_layer_output_n_tokens = 0; gemma3_layer_output_n_embd = 0;\n\n"
+        "    sched_reserve();\n",
         "encode capture reset",
     )
     src["context_cpp"] = replace_once(
