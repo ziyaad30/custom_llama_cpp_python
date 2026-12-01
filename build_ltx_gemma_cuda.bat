@@ -20,6 +20,12 @@ if errorlevel 1 (
     exit /b 2
 )
 
+if defined CUDA_PATH set "PATH=%CUDA_PATH%\bin;%PATH%"
+if not defined CUDA_PATH if exist "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.3\bin\nvcc.exe" (
+    set "CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.3"
+    set "PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.3\bin;%PATH%"
+)
+
 where nvcc >nul 2>nul
 if errorlevel 1 (
     echo [ERROR] CUDA nvcc not found. Install/enable the CUDA Toolkit before building.
