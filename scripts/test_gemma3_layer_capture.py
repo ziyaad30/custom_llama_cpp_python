@@ -51,6 +51,11 @@ def main() -> int:
     llm.eval(tokens)
     prefill_seconds = time.perf_counter() - start
 
+    if not hasattr(binding, "llama_get_gemma3_layer_outputs"):
+        print("CAPTURE API: MISSING")
+        print("RESULT: FAIL — this Python package does not expose the Gemma3 capture API.")
+        return 1
+
     n_layers = ctypes.c_int32()
     n_tokens = ctypes.c_int32()
     n_embd = ctypes.c_int32()
@@ -84,8 +89,8 @@ def main() -> int:
 
     print(f"LOAD: {load_seconds:.3f} sec | PREFILL: {prefill_seconds:.3f} sec")
     print(f"PROMPT TOKENS: {len(tokens)}")
-    print(f"CAPTURE SHAPE: ({n_layers.value}, {n_tokens.value}, {n_embd.value})")
-    print(f"EXPECTED: ({EXPECTED_LAYERS}, {len(tokens)}, {EXPECTED_HIDDEN})")
+    print(f"CAPTURE SHAPE [tokens, layers, hidden]: ({n_tokens.value}, {n_layers.value}, {n_embd.value})")
+    print(f"EXPECTED: ({len(tokens)}, {EXPECTED_LAYERS}, {EXPECTED_HIDDEN})")
     print(f"FINITE: {finite} | TOKEN COUNT MATCH: {token_match}")
     print(f"LAYER COUNT MATCH: {layer_match} | HIDDEN SIZE MATCH: {hidden_match}")
     print(f"ADJACENT LAYERS DIFFER: {distinct_adjacent}/48")
