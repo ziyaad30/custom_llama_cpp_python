@@ -110,37 +110,50 @@ def main() -> int:
     # The production Gemma encoder uses BF16 for the feature-extractor input.
     normed_bf16 = normed.to(torch.bfloat16)
 
-    # Read only the 1.44 GB aggregate matrix; do not load the two connector
-    # blocks into RAM in this test.
-    with safe_open(args.connector, framework="pt", device="cpu") as sf:
-        keys = set(sf.keys())
-        if WEIGHT_KEY not in keys:
-            raise KeyError(f"Missing {WEIGHT_KEY}")
-        weight = sf.get_tensor(WEIGHT_KEY)
-
-    if tuple(weight.shape) != (EXPECTED_HIDDEN, EXPECTED_INPUT):
-        raise RuntimeError(f"Aggregate weight shape mismatch: {tuple(weight.shape)}")
-    if weight.dtype != torch.bfloat16:
-        raise RuntimeError(f"Expected BF16 aggregate weight, got {weight.dtype}")
+    device = torch.device(args.device)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested but torch.cuda.is_available() is False")
+    if args.output_chunk < 1:
+        raise ValueError("--output-chunk must be positive")
 
     report(f"CAPTURE: tokens={n_tokens.value}, layers={n_layers.value}, hidden={n_embd.value}")
     report(f"INPUT LAYOUT: [1,{sequence_length},{EXPECTED_HIDDEN},{EXPECTED_LAYERS}]")
     report(f"NORMALIZED FLAT: {tuple(normed_bf16.shape)} dtype={normed_bf16.dtype}")
-    report(f"WEIGHT: {tuple(weight.shape)} dtype={weight.dtype}")
-    report(f"WEIGHT FINITE: {bool(torch.isfinite(weight).all())}")
+    report(f"PROJECTION DEVICE: {device} | OUTPUT CHUNK: {args.output_chunk}")
     report(f"NORMALIZED FINITE: {bool(torch.isfinite(normed_bf16).all())}")
 
+    # Stream output-row slices: the 1.44 GB aggregate matrix is never
+    # materialized as a whole in system RAM or VRAM.
+    x = normed_bf16.to(device=device)
+    output = torch.empty((1, sequence_length, EXPECTED_HIDDEN), dtype=torch.bfloat16, device="cpu")
     projection_start = time.perf_counter()
-    with torch.inference_mode():
-        projected = F.linear(normed_bf16, weight)
+    with safe_open(args.connector, framework="pt", device="cpu") as sf:
+        if WEIGHT_KEY not in sf.keys():
+            raise KeyError(f"Missing {WEIGHT_KEY}")
+        weight_slice = sf.get_slice(WEIGHT_KEY)
+        actual_shape = tuple(weight_slice.get_shape())
+        if actual_shape != (EXPECTED_HIDDEN, EXPECTED_INPUT):
+            raise RuntimeError(f"Aggregate weight shape mismatch: {actual_shape}")
+        for row_start in range(0, EXPECTED_HIDDEN, args.output_chunk):
+            row_end = min(row_start + args.output_chunk, EXPECTED_HIDDEN)
+            weight = weight_slice[row_start:row_end].to(device=device)
+            with torch.inference_mode():
+                chunk = F.linear(x, weight)
+            output[:, :, row_start:row_end] = chunk.to(device="cpu")
+            del weight, chunk
+            if device.type == "cuda":
+                torch.cuda.synchronize()
     projection_seconds = time.perf_counter() - projection_start
+    del x
 
-    finite = bool(torch.isfinite(projected).all())
-    rms = torch.sqrt(torch.mean(projected.float().square())).item()
-    abs_max = projected.float().abs().max().item()
-    token_rms = torch.sqrt(torch.mean(projected.float().square(), dim=-1)).flatten()
+    finite = bool(torch.isfinite(output).all())
+    output_fp32 = output.float()
+    rms = torch.sqrt(torch.mean(output_fp32.square())).item()
+    abs_max = output_fp32.abs().max().item()
+    token_rms = torch.sqrt(torch.mean(output_fp32.square(), dim=-1)).flatten()
 
-    report(f"OUTPUT: {tuple(projected.shape)} dtype={projected.dtype}")
+    report(f"WEIGHT: ({EXPECTED_HIDDEN}, {EXPECTED_INPUT}) dtype=torch.bfloat16, streamed")
+    report(f"OUTPUT: {tuple(output.shape)} dtype={output.dtype}")
     report(f"OUTPUT FINITE: {finite}")
     report(f"OUTPUT RMS: {rms:.8g}")
     report(f"OUTPUT ABS MAX: {abs_max:.8g}")
@@ -148,7 +161,7 @@ def main() -> int:
     report(f"PROJECTION TIME: {projection_seconds:.3f} sec")
     report("EXPECTED OUTPUT: [1,tokens,3840]")
     passed = (
-        projected.shape == (1, sequence_length, EXPECTED_HIDDEN)
+        output.shape == (1, sequence_length, EXPECTED_HIDDEN)
         and finite
         and rms > 0.0
         and abs_max > 0.0
