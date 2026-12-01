@@ -1,16 +1,21 @@
 @echo off
 setlocal
 
-rem Build the LTX-2 Gemma3 capture wheel in the currently activated Conda environment.
-rem Run from an Anaconda Prompt after activating the ComfyUI environment.
+rem Build the LTX-2 Gemma3 capture wheel with the selected Python interpreter.
+rem Usage:
+rem   build_ltx_gemma_cuda.bat "C:\path\to\env\python.exe"
+rem Or run from an activated Conda environment without an argument.
 
-if "%CONDA_PREFIX%"=="" (
-    echo [ERROR] No active Conda environment. Activate the ComfyUI environment first.
+set "PYTHON_EXE=%~1"
+if "%PYTHON_EXE%"=="" if defined CONDA_PREFIX set "PYTHON_EXE=%CONDA_PREFIX%\python.exe"
+
+if "%PYTHON_EXE%"=="" (
+    echo [ERROR] Pass the environment's python.exe as the first argument.
     exit /b 2
 )
 
-if not exist "%CONDA_PREFIX%\python.exe" (
-    echo [ERROR] Python not found in active environment: %CONDA_PREFIX%
+if not exist "%PYTHON_EXE%" (
+    echo [ERROR] Python executable not found: %PYTHON_EXE%
     exit /b 2
 )
 
@@ -32,11 +37,11 @@ if errorlevel 1 (
     exit /b 2
 )
 
-echo [LTX GEMMA BUILD] Python: %CONDA_PREFIX%\python.exe
+echo [LTX GEMMA BUILD] Python: %PYTHON_EXE%
 echo [LTX GEMMA BUILD] CUDA compiler:
 nvcc --version
 
-python scripts\patch_ltx_gemma_capture.py
+"%PYTHON_EXE%" scripts\patch_ltx_gemma_capture.py
 if errorlevel 1 exit /b %errorlevel%
 
 set "CMAKE_ARGS=-DGGML_CUDA=on"
@@ -45,7 +50,7 @@ set "CMAKE_BUILD_PARALLEL_LEVEL=4"
 
 if not exist "dist_ltx_gemma" mkdir "dist_ltx_gemma"
 
-"%CONDA_PREFIX%\python.exe" -m pip wheel . --no-deps --wheel-dir "dist_ltx_gemma"
+"%PYTHON_EXE%" -m pip wheel . --no-deps --wheel-dir "dist_ltx_gemma"
 if errorlevel 1 (
     echo [ERROR] Wheel build failed. The existing installed wheel has not been changed.
     exit /b %errorlevel%
