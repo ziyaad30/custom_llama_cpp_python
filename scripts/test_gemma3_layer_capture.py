@@ -76,9 +76,9 @@ def main() -> int:
     layer_match = n_layers.value == EXPECTED_LAYERS
     hidden_match = n_embd.value == EXPECTED_HIDDEN
 
-    layer_rms = np.sqrt(np.mean(np.square(states, dtype=np.float64), axis=(0, 2)))
+    layer_rms = np.sqrt(np.mean(np.square(states.astype(np.float64)), axis=(0, 2)))
     adjacent_rms = np.sqrt(
-        np.mean(np.square(states[:, 1:, :] - states[:, :-1, :], dtype=np.float64), axis=(0, 2))
+        np.mean(np.square((states[:, 1:, :] - states[:, :-1, :]).astype(np.float64)), axis=(0, 2))
     )
     distinct_adjacent = int(np.count_nonzero(adjacent_rms > 1e-7))
 
