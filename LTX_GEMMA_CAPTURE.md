@@ -19,12 +19,12 @@ The capture is copied to host memory after each llama.cpp micro-batch. Each micr
 
 1. Pull this branch and initialize its pinned submodule:
    git submodule update --init --recursive
-2. Activate the ComfyUI Conda environment in an Anaconda Prompt.
-3. Run build_ltx_gemma_cuda.bat from the repository root.
+2. Run the build from the repository root, passing the exact Python executable for the target ComfyUI environment, for example: `build_ltx_gemma_cuda.bat "C:\\path\\to\\env\\python.exe"`.
+3. The build does not install or replace the currently installed wheel.
 4. The patcher is pinned to llama.cpp commit 49bfddeca18e62fa3d39114a23e9fcbdf8a22388. It fails closed on another revision and is safe to rerun after a successful patch.
 5. The wheel is written to dist_ltx_gemma. The build does not install or replace the currently installed wheel.
 
-The batch file expects the Visual Studio 2022 Build Tools path already used by build_layer24_cuda.bat, an activated Conda environment, and nvcc on PATH. It enables GGML_CUDA; it does not configure a CPU fallback.
+The batch file expects the Visual Studio 2022 Build Tools path already used by build_layer24_cuda.bat and nvcc on PATH. It accepts an explicit Python executable, so activating Conda is not required. It enables GGML_CUDA; it does not configure a CPU fallback.
 
 ## Test 052
 
