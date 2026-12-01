@@ -56,6 +56,15 @@ def main() -> int:
 
     src = {key: path.read_text(encoding="utf-8") for key, path in files.items()}
 
+    if (
+        "res->t_gemma3_layer_outputs = gemma3_layer_outputs;" in src["gemma"]
+        and "res->t_layer_output = ggml_cont" in src["qwen"]
+        and "llama_get_gemma3_layer_outputs" in src["context_cpp"]
+        and "llama_get_gemma3_layer_outputs" in src["python_api"]
+    ):
+        print("LTX GEMMA CAPTURE PATCH ALREADY APPLIED")
+        return 0
+
     # Graph result: keep the historic Qwen capture and add a separate Gemma tensor.
     src["graph_h"] = replace_once(
         files["graph_h"], src["graph_h"],
