@@ -37,6 +37,8 @@ def main() -> int:
     parser.add_argument("--batch", type=int, default=128)
     parser.add_argument("--prompt", default="A small red fox walks through a snowy forest.")
     parser.add_argument("--log", default="test_053_aggregate_projection.log")
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--output-chunk", type=int, default=64)
     args = parser.parse_args()
 
     log_path = Path(args.log)
@@ -158,7 +160,7 @@ def main() -> int:
     print(f"[LTX-2 TEST {TEST_NUMBER}] {'PASS' if passed else 'FAIL'}")
     print(f"CAPTURE: {n_tokens.value} tokens x 49 layers x 3840")
     print(f"AGGREGATE: 188160 -> 3840 | BF16")
-    print(f"OUTPUT: {tuple(projected.shape)} | finite={finite} | RMS={rms:.6g}")
+    print(f"OUTPUT: {tuple(output.shape)} | finite={finite} | RMS={rms:.6g}")
     print(f"LOG: {log_path.resolve()}")
     return 0 if passed else 1
 
